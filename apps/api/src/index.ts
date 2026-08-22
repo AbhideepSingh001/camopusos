@@ -1,0 +1,1 @@
+console.log("CampusOS API skeleton — routes/auth to be added in a later task.");
