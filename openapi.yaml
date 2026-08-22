@@ -1,0 +1,390 @@
+openapi: 3.0.3
+info:
+  title: CampusOS API
+  version: 0.1.0
+  description: >
+    CampusOS is a college ERP/CRM platform. This spec documents the current,
+    working API surface (auth) plus reserved paths for modules other teams
+    are building (admissions, academics, faculty/alumni, placements).
+
+
+    Response envelope: every endpoint returns the same shape. On success,
+    the response has success set to true, a populated data field, and error
+    set to null. On failure, success is false, data is null, and error is
+    an object with a code, a message, and an optional details field (only
+    present for VALIDATION_ERROR responses, keyed by field name). The
+    optional top-level meta field only appears on paginated list endpoints
+    and contains a pagination object.
+
+
+    Auth: send the access token as an Authorization header in the form
+    "Bearer <token>". Access tokens last 15 minutes. The refresh token is
+    never returned in a response body — it is set as an httpOnly cookie
+    named campusos_refresh_token by /api/auth/login and
+    /api/auth/register, and the browser sends it automatically on requests
+    to /api/auth/*. Non-browser clients (mobile apps, service-to-service
+    calls) should coordinate with the API team, since cookie-based refresh
+    may not suit every integration.
+
+servers:
+  - url: http://localhost:4000
+    description: Local development
+
+tags:
+  - name: Auth
+    description: Implemented and live.
+  - name: Admissions
+    description: PLACEHOLDER, not implemented yet.
+  - name: Academics
+    description: PLACEHOLDER, not implemented yet.
+  - name: Faculty & Alumni
+    description: PLACEHOLDER, not implemented yet.
+  - name: Placements
+    description: PLACEHOLDER, not implemented yet.
+
+components:
+  schemas:
+    RoleName:
+      type: string
+      enum: [ADMIN, FACULTY, STUDENT, RECRUITER, ALUMNI]
+
+    AuthUser:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        firstName: { type: string }
+        lastName: { type: string }
+        roles:
+          type: array
+          items: { $ref: "#/components/schemas/RoleName" }
+      required: [id, email, firstName, lastName, roles]
+
+    ApiError:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+            - VALIDATION_ERROR
+            - UNAUTHENTICATED
+            - INVALID_CREDENTIALS
+            - TOKEN_EXPIRED
+            - TOKEN_REVOKED
+            - FORBIDDEN
+            - NOT_FOUND
+            - CONFLICT
+            - RATE_LIMITED
+            - INTERNAL_ERROR
+        message: { type: string }
+        details:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+      required: [code, message]
+
+    ApiErrorResponse:
+      type: object
+      properties:
+        success: { type: boolean, enum: [false] }
+        data: { type: "null" }
+        error: { $ref: "#/components/schemas/ApiError" }
+      required: [success, data, error]
+
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiErrorResponse" }
+    Unauthorized:
+      description: Missing/invalid/expired token, or bad credentials
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiErrorResponse" }
+    Forbidden:
+      description: Authenticated, but role not permitted
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiErrorResponse" }
+    Conflict:
+      description: Resource already exists (e.g. duplicate email)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiErrorResponse" }
+    TooManyRequests:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiErrorResponse" }
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+paths:
+  # ==========================================================================
+  # AUTH — implemented and live
+  # ==========================================================================
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Create a new user account
+      description: >
+        Assigns the given role (defaults to STUDENT). The role must already
+        exist in the roles table.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                firstName: { type: string }
+                lastName: { type: string }
+                role:
+                  $ref: "#/components/schemas/RoleName"
+              required: [email, password, firstName, lastName]
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  error: { type: "null" }
+                  data:
+                    type: object
+                    properties:
+                      user: { $ref: "#/components/schemas/AuthUser" }
+                      accessToken: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in with email + password
+      description: Rate limited to 5 attempts per 15 minutes per IP address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+              required: [email, password]
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  error: { type: "null" }
+                  data:
+                    type: object
+                    properties:
+                      user: { $ref: "#/components/schemas/AuthUser" }
+                      accessToken: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Exchange refresh cookie for a new access token
+      description: >
+        No request body. Reads the campusos_refresh_token httpOnly cookie.
+        Rotates the refresh token on every successful call.
+      responses:
+        "200":
+          description: New token pair issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  error: { type: "null" }
+                  data:
+                    type: object
+                    properties:
+                      user: { $ref: "#/components/schemas/AuthUser" }
+                      accessToken: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current refresh session
+      security: [{ bearerAuth: [] }]
+      description: >
+        Requires a valid access token. Revokes the refresh token found in
+        the cookie.
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  error: { type: "null" }
+                  data:
+                    type: object
+                    properties:
+                      message: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request a password reset email
+      description: >
+        Always returns 200 with a generic message, regardless of whether
+        the email exists in the system. This is intentional, to prevent
+        attackers from discovering which emails are registered.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+              required: [email]
+      responses:
+        "200":
+          description: Generic acknowledgement (email may or may not have been sent)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  error: { type: "null" }
+                  data:
+                    type: object
+                    properties:
+                      message: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset password using the emailed token
+      description: >
+        Token has a 15-minute TTL. Successful reset invalidates all of that
+        user's existing sessions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token: { type: string }
+                newPassword: { type: string, minLength: 8 }
+              required: [token, newPassword]
+      responses:
+        "200":
+          description: Password reset
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  error: { type: "null" }
+                  data:
+                    type: object
+                    properties:
+                      message: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  # ==========================================================================
+  # ADMISSIONS — PLACEHOLDER, not implemented
+  # ==========================================================================
+
+  /api/admissions/leads:
+    get:
+      tags: [Admissions]
+      summary: "PLACEHOLDER — List admissions leads"
+      description: >
+        Not implemented. Reserved path for the admissions team. Expect
+        pagination via meta.pagination once built.
+      responses:
+        "501":
+          description: Not implemented yet
+
+  # ==========================================================================
+  # ACADEMICS — PLACEHOLDER, not implemented
+  # ==========================================================================
+
+  /api/academics/courses:
+    get:
+      tags: [Academics]
+      summary: "PLACEHOLDER — List courses"
+      description: Not implemented. Reserved path for the academics team.
+      responses:
+        "501":
+          description: Not implemented yet
+
+  /api/academics/grades:
+    get:
+      tags: [Academics]
+      summary: "PLACEHOLDER — List/query grades"
+      description: Not implemented. Reserved path for the academics team.
+      responses:
+        "501":
+          description: Not implemented yet
+
+  # ==========================================================================
+  # FACULTY & ALUMNI — PLACEHOLDER, not implemented
+  # ==========================================================================
+
+  /api/faculty/profile:
+    get:
+      tags: [Faculty & Alumni]
+      summary: "PLACEHOLDER — Faculty profile"
+      description: Not implemented. Reserved path.
+      responses:
+        "501":
+          description: Not implemented yet
+
+  /api/alumni/profile:
+    get:
+      tags: [Faculty & Alumni]
+      summary: "PLACEHOLDER — Alumni profile"
+      description: Not implemented. Reserved path.
+      responses:
+        "501":
+          description: Not implemented yet
+
+  # ==========================================================================
+  # PLACEMENTS — PLACEHOLDER, not implemented
+  # ==========================================================================
+
+  /api/placements/drives:
+    get:
+      tags: [Placements]
+      summary: "PLACEHOLDER — List placement drives"
+      description: >
+        Not implemented. Reserved path for the placements team.
+      responses:
+        "501":
+          description: Not implemented yet
