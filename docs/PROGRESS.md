@@ -36,6 +36,8 @@ Build only this piece, matching the existing code style and design system.
 
 ### Foundation (Claude)
 - Session 1 — [date] — [not started] — Goal: DB schema + auth backend
+- Session 1 — Aug 23 — repo skeleton + Prisma schema (AuditLog, Notification, Role, User, UserRole) migrated to Neon, verified in Prisma Studio — Goal next: JWT auth flow
+
 
 ### Admissions CRM (ChatGPT)
 - Session 1 — [date] — [not started] — Goal: DB schema + backend routes
