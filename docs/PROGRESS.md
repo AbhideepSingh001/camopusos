@@ -35,9 +35,10 @@ Build only this piece, matching the existing code style and design system.
 ## Log
 
 ### Foundation (Claude)
-- Session 1 — [date] — [not started] — Goal: DB schema + auth backend
-- Session 1 — Aug 23 — repo skeleton + Prisma schema (AuditLog, Notification, Role, User, UserRole) migrated to Neon, verified in Prisma Studio — Goal next: JWT auth flow
-
+- Session 1 — [23-Aug] — [Started] — Goal: DB schema + auth backend
+### Foundation (Claude)
+- Session 1 — Aug 23 — repo skeleton (npm workspaces: apps/web, apps/api, packages/shared-types) + Prisma schema (User, Role, UserRole, AuditLog, Notification) migrated to Neon, verified in Prisma Studio — Goal next: JWT auth flow
+- Session 2 — Aug 23 — JWT auth flow complete (register/login/refresh/logout endpoints, bcrypt hashing, password reset via Resend, role-based middleware, rate limiting on login), tested end-to-end, secrets rotated post-build — Goal next: API contract + shared-types package
 
 ### Admissions CRM (ChatGPT)
 - Session 1 — [date] — [not started] — Goal: DB schema + backend routes
