@@ -40,6 +40,7 @@ Build only this piece, matching the existing code style and design system.
 - Session 1 — Aug 23 — repo skeleton (npm workspaces: apps/web, apps/api, packages/shared-types) + Prisma schema (User, Role, UserRole, AuditLog, Notification) migrated to Neon, verified in Prisma Studio — Goal next: JWT auth flow
 - Session 2 — Aug 23 — JWT auth flow complete (register/login/refresh/logout endpoints, bcrypt hashing, password reset via Resend, role-based middleware, rate limiting on login), tested end-to-end, secrets rotated post-build — Goal next: API contract + shared-types package
 - Session 3 — [date] — API contract published (shared-types package with auth endpoint types, response envelope, endpoint documentation) — Goal next: design system + shared UI components
+- Session 4 — [date] — Shared component library (11 components: Button, Input, Card, Table, Modal, Sidebar, Navbar, Badge, Toast, LoadingSkeleton, EmptyState), role-aware AppShell, /design-system demo page — FOUNDATION MODULE COMPLETE
 
 ### Admissions CRM (ChatGPT)
 - Session 1 — [date] — [not started] — Goal: DB schema + backend routes
